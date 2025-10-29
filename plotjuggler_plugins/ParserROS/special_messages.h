@@ -271,6 +271,60 @@ struct DataTamerSnapshot
 
 //--------------------
 
+struct SubSystemStatus
+{
+  Header header;
+  std::vector<uint8_t> state;
+  std::vector<uint8_t> errors;
+  uint8_t type;
+  std::string message;
+
+  static const char* id()
+  {
+    return "rkse_common_interfaces/msg/SubSystemStatus";
+  }
+};
+
+//--------------------
+
+struct PowerManagementFeedback
+{
+  Header header;
+
+  bool load_on_off;
+  bool adc_on_off;
+  bool card_limit_tripped;
+
+  float load_current;
+  float bus_voltage;
+  float temperature;
+  float control_current;
+  float averaged_time;
+  float value_tripped;
+  float startup_current;
+
+  bool switch_on_off;
+  bool watchdog_status;
+  bool reboot;
+  bool power_mode_on_off;
+  bool power_mode_status;
+  bool curr_max;
+  bool curr_max_warn;
+  bool volt_max;
+  bool volt_max_warn;
+  bool volt_min_warn;
+  bool volt_min;
+  bool temp_card_max;
+  bool temp_card_max_warn;
+
+  static const char* id()
+  {
+    return "rkse_driver_interfaces/msg/PowerManagementFeedback";
+  }
+};
+
+//--------------------
+
 struct PalStatisticsNames
 {
   Header header;
