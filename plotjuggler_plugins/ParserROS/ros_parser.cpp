@@ -44,6 +44,14 @@ ParserROS::ParserROS(const std::string& topic_name, const std::string& type_name
   {
     _customized_parser = std::bind(&ParserROS::parseDiagnosticMsg, this, _1, _2);
   }
+  else if (Msg::SubSystemStatus::id() == type_name || type_name == "rkse_common_interfaces/SubSystemStatus")
+  {
+    _customized_parser = std::bind(&ParserROS::parseSubSystemStatus, this, _1, _2);
+  }
+  else if (Msg::PowerManagementFeedback::id() == type_name || type_name == "rkse_driver_interfaces/PowerManagementFeedback")
+  {
+    _customized_parser = std::bind(&ParserROS::parsePowerManagementFeedback, this, _1, _2);
+  }
   else if (Msg::JointState::id() == type_name)
   {
     _customized_parser = std::bind(&ParserROS::parseJointStateMsg, this, _1, _2);
@@ -396,6 +404,146 @@ void ParserROS::parseDiagnosticMsg(const std::string& prefix, double& timestamp)
       }
     }
   }
+}
+
+void ParserROS::parseSubSystemStatus(const std::string& prefix, double& timestamp)
+{
+  thread_local Msg::SubSystemStatus msg;
+
+  // Parse header
+  msg.header = readHeader(timestamp);
+
+  // Parse state array
+  size_t state_count = _deserializer->deserializeUInt32();
+  msg.state.resize(state_count);
+  for (size_t i = 0; i < state_count; i++)
+  {
+    msg.state[i] = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  }
+
+  // Parse errors array
+  size_t errors_count = _deserializer->deserializeUInt32();
+  msg.errors.resize(errors_count);
+  for (size_t i = 0; i < errors_count; i++)
+  {
+    msg.errors[i] = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  }
+
+  // Parse type
+  msg.type = _deserializer->deserialize(BYTE).convert<uint8_t>();
+
+  // Parse message string
+  _deserializer->deserializeString(msg.message);
+
+  //------ Now create the series grouped by frame_id --------
+
+  std::string series_prefix = fmt::format("{}/{}", prefix, msg.header.frame_id);
+
+  // Create time series for header
+  getSeries(series_prefix + "/header/stamp").pushBack({ timestamp, msg.header.stamp.toSec() });
+  getStringSeries(series_prefix + "/header/frame_id").pushBack({ timestamp, msg.header.frame_id });
+  if (dynamic_cast<ROS_Deserializer*>(_deserializer.get()) != nullptr)
+  {
+    getSeries(series_prefix + "/header/seq").pushBack({ timestamp, double(msg.header.seq) });
+  }
+
+  // Create time series for state array elements
+  for (size_t i = 0; i < msg.state.size(); i++)
+  {
+    getSeries(fmt::format("{}/state[{}]", series_prefix, i))
+        .pushBack({ timestamp, double(msg.state[i]) });
+  }
+
+  // Create time series for errors array elements
+  for (size_t i = 0; i < msg.errors.size(); i++)
+  {
+    getSeries(fmt::format("{}/errors[{}]", series_prefix, i))
+        .pushBack({ timestamp, double(msg.errors[i]) });
+  }
+
+  // Create time series for type
+  getSeries(series_prefix + "/type").pushBack({ timestamp, double(msg.type) });
+
+  // Create string series for message
+  getStringSeries(series_prefix + "/message").pushBack({ timestamp, msg.message });
+}
+
+void ParserROS::parsePowerManagementFeedback(const std::string& prefix, double& timestamp)
+{
+  thread_local Msg::PowerManagementFeedback msg;
+
+  // Parse header
+  msg.header = readHeader(timestamp);
+
+  // Parse bool fields
+  msg.load_on_off = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  msg.adc_on_off = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  msg.card_limit_tripped = _deserializer->deserialize(BYTE).convert<uint8_t>();
+
+  // Parse float32 fields
+  msg.load_current = _deserializer->deserialize(FLOAT32).convert<float>();
+  msg.bus_voltage = _deserializer->deserialize(FLOAT32).convert<float>();
+  msg.temperature = _deserializer->deserialize(FLOAT32).convert<float>();
+  msg.control_current = _deserializer->deserialize(FLOAT32).convert<float>();
+  msg.averaged_time = _deserializer->deserialize(FLOAT32).convert<float>();
+  msg.value_tripped = _deserializer->deserialize(FLOAT32).convert<float>();
+  msg.startup_current = _deserializer->deserialize(FLOAT32).convert<float>();
+
+  // Parse remaining bool fields
+  msg.switch_on_off = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  msg.watchdog_status = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  msg.reboot = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  msg.power_mode_on_off = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  msg.power_mode_status = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  msg.curr_max = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  msg.curr_max_warn = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  msg.volt_max = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  msg.volt_max_warn = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  msg.volt_min_warn = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  msg.volt_min = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  msg.temp_card_max = _deserializer->deserialize(BYTE).convert<uint8_t>();
+  msg.temp_card_max_warn = _deserializer->deserialize(BYTE).convert<uint8_t>();
+
+  //------ Now create the series grouped by frame_id --------
+
+  std::string series_prefix = fmt::format("{}/{}", prefix, msg.header.frame_id);
+
+  // Create time series for header
+  getSeries(series_prefix + "/header/stamp").pushBack({ timestamp, msg.header.stamp.toSec() });
+  getStringSeries(series_prefix + "/header/frame_id").pushBack({ timestamp, msg.header.frame_id });
+  if (dynamic_cast<ROS_Deserializer*>(_deserializer.get()) != nullptr)
+  {
+    getSeries(series_prefix + "/header/seq").pushBack({ timestamp, double(msg.header.seq) });
+  }
+
+  // Create time series for bool fields (first group)
+  getSeries(series_prefix + "/load_on_off").pushBack({ timestamp, double(msg.load_on_off) });
+  getSeries(series_prefix + "/adc_on_off").pushBack({ timestamp, double(msg.adc_on_off) });
+  getSeries(series_prefix + "/card_limit_tripped").pushBack({ timestamp, double(msg.card_limit_tripped) });
+
+  // Create time series for float32 fields
+  getSeries(series_prefix + "/load_current").pushBack({ timestamp, double(msg.load_current) });
+  getSeries(series_prefix + "/bus_voltage").pushBack({ timestamp, double(msg.bus_voltage) });
+  getSeries(series_prefix + "/temperature").pushBack({ timestamp, double(msg.temperature) });
+  getSeries(series_prefix + "/control_current").pushBack({ timestamp, double(msg.control_current) });
+  getSeries(series_prefix + "/averaged_time").pushBack({ timestamp, double(msg.averaged_time) });
+  getSeries(series_prefix + "/value_tripped").pushBack({ timestamp, double(msg.value_tripped) });
+  getSeries(series_prefix + "/startup_current").pushBack({ timestamp, double(msg.startup_current) });
+
+  // Create time series for bool fields (second group)
+  getSeries(series_prefix + "/switch_on_off").pushBack({ timestamp, double(msg.switch_on_off) });
+  getSeries(series_prefix + "/watchdog_status").pushBack({ timestamp, double(msg.watchdog_status) });
+  getSeries(series_prefix + "/reboot").pushBack({ timestamp, double(msg.reboot) });
+  getSeries(series_prefix + "/power_mode_on_off").pushBack({ timestamp, double(msg.power_mode_on_off) });
+  getSeries(series_prefix + "/power_mode_status").pushBack({ timestamp, double(msg.power_mode_status) });
+  getSeries(series_prefix + "/curr_max").pushBack({ timestamp, double(msg.curr_max) });
+  getSeries(series_prefix + "/curr_max_warn").pushBack({ timestamp, double(msg.curr_max_warn) });
+  getSeries(series_prefix + "/volt_max").pushBack({ timestamp, double(msg.volt_max) });
+  getSeries(series_prefix + "/volt_max_warn").pushBack({ timestamp, double(msg.volt_max_warn) });
+  getSeries(series_prefix + "/volt_min_warn").pushBack({ timestamp, double(msg.volt_min_warn) });
+  getSeries(series_prefix + "/volt_min").pushBack({ timestamp, double(msg.volt_min) });
+  getSeries(series_prefix + "/temp_card_max").pushBack({ timestamp, double(msg.temp_card_max) });
+  getSeries(series_prefix + "/temp_card_max_warn").pushBack({ timestamp, double(msg.temp_card_max_warn) });
 }
 
 void ParserROS::parseJointStateMsg(const std::string& prefix, double& timestamp)

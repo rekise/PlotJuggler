@@ -52,6 +52,8 @@ protected:
   void parseOdometry(const std::string& prefix, double& timestamp);
 
   void parseDiagnosticMsg(const std::string& prefix, double& timestamp);
+  void parseSubSystemStatus(const std::string& prefix, double& timestamp);
+  void parsePowerManagementFeedback(const std::string& prefix, double& timestamp);
   void parseJointStateMsg(const std::string& prefix, double& timestamp);
   void parseTF2Msg(const std::string& prefix, double& timestamp);
 
